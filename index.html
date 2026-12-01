@@ -2209,9 +2209,12 @@ function ntDel(id){const o=(DB.natalOrders||[]).find(x=>x.id===id);if(!o)return;
   if(confirm('Hapus pesanan '+o.nama+' ('+ntFds(o.date)+')?\nSlotnya terbuka lagi untuk customer.'))ownerCall('ownerNatalDeleteOrder',id);}
 function ntRemind(id){const o=(DB.natalOrders||[]).find(x=>x.id===id);if(!o)return;
   if(normWA(o.wa).length<10)return toast('No. WA pesanan ini belum diisi, edit dulu');
-  const l=ntLoc(o.lok),pay=o.paid?[]:['','💳 Total *'+rp(o.total)+'* belum lunas ya Kak.'].concat(DB.qrisPayload?['Bayar via QRIS (nominal otomatis terisi):',payLink({id:o.id,total:o.total})]:[]);
+  // rincian per item: jumlah x harga satuan (harga early bird ikut tanggal pesanan dibuat)
+  const eb=ntEBFor(o.createdAt),its=Object.entries(o.items||{}).map(([k,q])=>({k,q,v:ntV(k,eb)})),sum=its.reduce((t,x)=>t+x.v.price*x.q,0);
+  if(sum!==+o.total&&!confirm('Total pesanan '+o.nama+' tersimpan '+rp(o.total)+', tapi hitungan per item sekarang '+rp(sum)+'.\nBiar sama, buka ✏️ Edit lalu Simpan dulu.\n\nTetap kirim pengingat dengan total '+rp(o.total)+'?'))return;
+  const l=ntLoc(o.lok),pay=o.paid?['','✅ Sudah lunas, terima kasih Kak!']:['','💳 Belum lunas ya Kak.'].concat(DB.qrisPayload?['Bayar via QRIS (nominal otomatis terisi):',payLink({id:o.id,total:o.total})]:[]);
   const t=['Halo Kak '+o.nama+'! 🎄','Mengingatkan pesanan *'+o.id+'* diambil '+((DB.today&&ntAdd(DB.today,1)===o.date)?'*besok* ':'')+fd(o.date)+(o.jam?' jam '+o.jam:'')+(l?' di '+l.n:'')+':','']
-    .concat(Object.entries(o.items||{}).map(([k,q])=>'- '+ntV(k).label+' x'+q)).concat(pay)
+    .concat(its.map(x=>'- '+x.v.label+' x'+x.q+' = '+rp(x.v.price*x.q)+(x.q>1?' (@'+rp(x.v.price)+')':''))).concat(['','*Total: '+rp(o.total)+'*']).concat(pay)
     .concat(l&&l.confirm?['','🛵 Sebelum pesan ojol, kabari admin dulu ya.']:[]).concat(['','Sampai ketemu! — GegaresanYuuk 🤎']).join(String.fromCharCode(10));
   const url=waLink(o.wa,t),w=window.open(url,'_blank');if(!w)location.href=url;}
 
