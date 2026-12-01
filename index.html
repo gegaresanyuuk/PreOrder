@@ -2216,7 +2216,7 @@ function ntRemind(id){const o=(DB.natalOrders||[]).find(x=>x.id===id);if(!o)retu
   const l=ntLoc(o.lok),pay=o.paid?['','✅ Sudah lunas, terima kasih Kak!']:['','💳 Belum lunas ya Kak.'].concat(DB.qrisPayload?['Bayar via QRIS (nominal otomatis terisi):',payLink({id:o.id,total:o.total})]:[]);
   const t=['Halo Kak '+o.nama+'! 🎄','Mengingatkan pesanan *'+o.id+'* diambil '+((DB.today&&ntAdd(DB.today,1)===o.date)?'*besok* ':'')+fd(o.date)+(o.jam?' jam '+o.jam:'')+(l?' di '+l.n:'')+':','']
     .concat(its.map(x=>'- '+x.v.label+' x'+x.q+' = '+rp(x.v.price*x.q)+(x.q>1?' (@'+rp(x.v.price)+')':''))).concat(['','*Total: '+rp(o.total)+'*']).concat(pay)
-    .concat(l&&l.confirm?['','🛵 Sebelum pesan ojol, kabari admin dulu ya.']:[]).concat(['','Sampai ketemu! — GegaresanYuuk 🤎']).join(String.fromCharCode(10));
+    .concat(l&&l.confirm?['','🛵 Sebelum pesan ojol, kabari admin dulu ya.']:[]).concat(['','Thank you! — GegaresanYuuk 🤎']).join(String.fromCharCode(10));
   const url=waLink(o.wa,t),w=window.open(url,'_blank');if(!w)location.href=url;}
 
 /* --- 📋 rekap & baking plan per tanggal (panggang H-1) --- */
