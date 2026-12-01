@@ -619,8 +619,9 @@ function waText(o,edited){
 // WhatsApp di sebagian HP/desktop merusak emoji dari link jadi tanda tanya, jadi emoji dibuang
 // WA_EMOJI=false kalau emoji masih jadi tanda tanya di HP tertentu
 const WA_EMOJI=true;
-// titik tengah "·" bikin WhatsApp salah geser huruf/bintang (*tebal*), jadi diganti "-" di teks WA
-function waClean(t){return String(t).replace(/ *\u00B7 */g,' - ').replace(/\u00D7/g,'x');}
+// WhatsApp mengubah baris "- " jadi bullet tapi sering salah posisi (huruf lain tertimpa "•"),
+// jadi bullet ditulis langsung sebagai "• ". Titik tengah "·" juga diganti "-".
+function waClean(t){return String(t).replace(/ *\u00B7 */g,' - ').replace(/\u00D7/g,'x').replace(/^[-*] /gm,'\u2022 ');}
 function waLink(num,text){text=waClean(text);return 'ht'+'tps://api.whatsapp.com/send?phone='+toIntl(num)+'&text='+encodeURIComponent(WA_EMOJI?text:waSafe(text));}
 function waSafe(t){return String(t).replace(/[\uD800-\uDFFF]/g,'').replace(/[\uFE0F\u200D]/g,'').replace(/ +(?=\n|$)/g,'');}
 function waUrl(o,edited){return waLink(DB.ownerWA,waText(o,edited));}
