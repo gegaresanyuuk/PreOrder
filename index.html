@@ -299,6 +299,7 @@ a.btn{text-decoration:none}
 .pill.red{background:var(--red-soft);color:var(--red)}
 .nx-ord{border:1px solid var(--line);background:#fff;border-radius:14px;padding:10px 12px;margin-top:8px}
 .nx-ord .a{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.nx-dh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin:18px 2px 0;padding-bottom:6px;border-bottom:2px solid var(--line)}.nx-dh b{font-size:15.5px}
 .nx-save{position:fixed;left:0;right:0;bottom:0;z-index:25;background:#2f4630;color:#fff;padding:10px 0;box-shadow:0 -4px 16px rgba(0,0,0,.15)}
 .nx-save .wrap{padding-bottom:0;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .nx-save .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.5)}.nx-save .btn{background:#fff;color:#2f4630}
@@ -618,7 +619,9 @@ function waText(o,edited){
 // WhatsApp di sebagian HP/desktop merusak emoji dari link jadi tanda tanya, jadi emoji dibuang
 // WA_EMOJI=false kalau emoji masih jadi tanda tanya di HP tertentu
 const WA_EMOJI=true;
-function waLink(num,text){return 'ht'+'tps://api.whatsapp.com/send?phone='+toIntl(num)+'&text='+encodeURIComponent(WA_EMOJI?String(text):waSafe(text));}
+// titik tengah "·" bikin WhatsApp salah geser huruf/bintang (*tebal*), jadi diganti "-" di teks WA
+function waClean(t){return String(t).replace(/ *\u00B7 */g,' - ').replace(/\u00D7/g,'x');}
+function waLink(num,text){text=waClean(text);return 'ht'+'tps://api.whatsapp.com/send?phone='+toIntl(num)+'&text='+encodeURIComponent(WA_EMOJI?text:waSafe(text));}
 function waSafe(t){return String(t).replace(/[\uD800-\uDFFF]/g,'').replace(/[\uFE0F\u200D]/g,'').replace(/ +(?=\n|$)/g,'');}
 function waUrl(o,edited){return waLink(DB.ownerWA,waText(o,edited));}
 
@@ -2143,7 +2146,10 @@ function oNtOrd(){const F=S.owner.ntm,os=DB.natalOrders||[],fl=S.owner.ntF||'all
   let h=F?ntManForm():`<div class="card"><div class="row between"><div><h3 style="font-size:17px">🧾 Input pesanan manual</h3><div class="muted">Pesanan dari WA / teman. Boleh bayar nanti.</div></div><button class="btn sm" onclick="ntManOpen()">＋ Input</button></div></div>`;
   h+=`<div class="card"><div class="row between"><h3 style="font-size:17px">Daftar pesanan</h3><span class="muted">${os.length} pesanan · ${rp(os.reduce((t,o)=>t+(+o.total||0),0))}</span></div>
     <div class="chips sub" style="margin-top:8px">${[['all','Semua'],['inc','❓ Belum lengkap'],['unpaid','💸 Belum bayar'],['web','🌐 Dari web']].map(([k,l])=>`<button class="${fl===k?'on':''}" onclick="S.owner.ntF='${k}';render()">${l} (${os.filter(FL[k]).length})</button>`).join('')}</div>
-    ${list.length?list.map(o=>{const l=ntLoc(o.lok);return `<div class="nx-ord"><div class="row between" style="align-items:flex-start;flex-wrap:nowrap"><div><b>${esc(o.nama)}</b> <span class="ocode">${esc(o.id)}</span>
+    ${list.length?list.map((o,i)=>{const l=ntLoc(o.lok),dk=o.date||'';let hd='';
+      if(i===0||(list[i-1].date||'')!==dk){const g=list.filter(x=>(x.date||'')===dk);
+        hd=`<div class="nx-dh"><b>${dk?'📅 '+ntFdl(dk):'❓ Tanggal belum diisi'}</b><span class="muted">${g.length} pesanan · ${rp(g.reduce((t,x)=>t+(+x.total||0),0))}</span></div>`;}
+      return hd+`<div class="nx-ord"><div class="row between" style="align-items:flex-start;flex-wrap:nowrap"><div><b>${esc(o.nama)}</b> <span class="ocode">${esc(o.id)}</span>
         <div class="muted">📅 ${ntFds(o.date)} · ${o.jam?'⏰ '+esc(o.jam):'<b style="color:var(--warn)">⏰ jam?</b>'} · ${l?esc(l.ic+' '+l.n):'<b style="color:var(--warn)">📍 lokasi?</b>'}${o.wa?'':' · <b style="color:var(--warn)">WA?</b>'}</div></div>
         <div style="text-align:right;flex-shrink:0"><b>${rp(o.total)}</b><div><span class="pill ${o.paid?'open':'red'}">${o.paid?'Lunas':'Belum bayar'}</span></div></div></div>
       <div style="font-size:13.5px;margin-top:6px">${Object.entries(o.items||{}).map(([k,q])=>esc(ntV(k).label)+' ×'+q).join('<br>')}</div>
