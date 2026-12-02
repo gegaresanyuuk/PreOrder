@@ -299,6 +299,10 @@ a.btn{text-decoration:none}
 .pill.red{background:var(--red-soft);color:var(--red)}
 .nx-ord{border:1px solid var(--line);background:#fff;border-radius:14px;padding:10px 12px;margin-top:8px}
 .nx-ord .a{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.nx-om3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.nx-om3>div{background:var(--soft,#F6EFE5);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}.nx-om3 small{color:var(--muted,#8C7B6A);font-size:12px}.nx-om3 b{font-size:16px;overflow-wrap:anywhere}
+@media(max-width:480px){.nx-om3{grid-template-columns:1fr 1fr}.nx-om3>div:first-child{grid-column:1/-1}}
+.nx-tg{margin-top:12px;display:flex;flex-direction:column;gap:6px}.nx-bar{height:10px;border-radius:6px;background:var(--line,#E6D8C6);overflow:hidden}.nx-bar i{display:block;height:100%;background:var(--brand);border-radius:6px}.nx-bar.sm{height:6px;margin-top:6px}
+.nx-omt{margin-top:6px}.nx-omr{padding:10px 0;border-bottom:1px dashed var(--line,#E6D8C6)}.nx-omr:last-child{border-bottom:0}
 .nx-dh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin:18px 2px 0;padding-bottom:6px;border-bottom:2px solid var(--line)}.nx-dh b{font-size:15.5px}
 .nx-save{position:fixed;left:0;right:0;bottom:0;z-index:25;background:#2f4630;color:#fff;padding:10px 0;box-shadow:0 -4px 16px rgba(0,0,0,.15)}
 .nx-save .wrap{padding-bottom:0;display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -2227,10 +2231,33 @@ function ntDayPlan(d){const os=ntOrdersOn(d),g={};
 function ntLeftTxt(r){if(r.left<1e-9)return '';const sl=r.P.sizes.filter(z=>z[3]<1).sort((a,b)=>a[3]-b[3])[0];
   return 'sisa '+ntFmt(r.left)+' '+r.P.unit+(sl?' = '+Math.round(r.left/sl[3])+' '+String(sl[1]).toLowerCase():'');}
 function ntDoneTog(k){const d=lsGet('gy_nt_done');d[k]=!d[k];lsSet('gy_nt_done',d);render();}
+/* --- 📊 omzet: total, per rasa / ukuran / item, progress target --- */
+function ntOmzetCard(){const os=DB.natalOrders||[],mode=S.owner.ntOm||'rasa',T=lsGet('gy_nt_target'),target=+T.v||0;
+  const tot=os.reduce((t,o)=>t+(+o.total||0),0),paid=os.filter(o=>o.paid).reduce((t,o)=>t+(+o.total||0),0);
+  const g={};let lineSum=0;
+  os.forEach(o=>{const eb=ntEBFor(o.createdAt);Object.entries(o.items||{}).forEach(([k,q])=>{q=+q||0;if(!q)return;const v=ntV(k,eb),rp_=v.price*q;lineSum+=rp_;
+    const key=mode==='ukuran'?v.P.n+' '+v.Z[1]:mode==='item'?v.label:(v.f?v.P.n+' · '+v.f:v.P.n+' '+v.Z[1]);
+    const r=g[key]||(g[key]={n:key,q:0,om:0,loy:0,sz:{},orders:new Set()});r.q+=q;r.om+=rp_;if(v.P.unit==='loyang')r.loy+=q*v.per;r.orders.add(o.id);
+    if(mode==='rasa'&&v.f)r.sz[v.Z[1]]=(r.sz[v.Z[1]]||0)+q;});});
+  const rows=Object.values(g).sort((a,b)=>b.om-a.om),mx=rows.length?rows[0].om:1;
+  const end=(NC().cfg||{}).end,today=DB.today||'',left=end&&today&&today<=end?Math.max(1,Math.round((new Date(end)-new Date(today))/864e5)-1):0;
+  const pct=target?Math.min(100,Math.round(tot/target*100)):0,kurang=Math.max(0,target-tot);
+  return `<div class="card"><div class="row between"><h2 style="font-size:20px">📊 Omzet PO Natal</h2><span class="muted">${os.length} pesanan</span></div>
+    <div class="nx-om3"><div><small>Total omzet</small><b style="font-size:24px">${rp(tot)}</b></div><div><small>Sudah lunas</small><b style="color:var(--brand)">${rp(paid)}</b></div><div><small>Belum lunas</small><b style="color:var(--red)">${rp(tot-paid)}</b></div></div>
+    <div class="nx-tg"><div class="row between" style="gap:8px;flex-wrap:nowrap"><label style="margin:0;white-space:nowrap">🎯 Target</label>
+      <input type="number" inputmode="numeric" placeholder="mis. 15000000" value="${target||''}" onchange="lsSet('gy_nt_target',{v:+this.value||0});render()" style="max-width:170px"></div>
+      ${target?`<div class="nx-bar"><i style="width:${pct}%"></i></div><div class="muted">${pct}% · ${kurang?'kurang <b style="color:var(--ink)">'+rp(kurang)+'</b>'+(left?' · ±'+rp(Math.ceil(kurang/left/1000)*1000)+' per hari ('+left+' hari jualan lagi)':''):'<b style="color:var(--brand)">Target tercapai! 🎉</b>'}</div>`:'<div class="muted">Isi target untuk lihat progresnya.</div>'}</div>
+    <div class="chips sub" style="margin-top:12px">${[['rasa','Per rasa'],['ukuran','Per ukuran'],['item','Per item']].map(([k,l])=>`<button class="${mode===k?'on':''}" onclick="S.owner.ntOm='${k}';render()">${l}</button>`).join('')}</div>
+    ${rows.length?`<div class="nx-omt">${rows.map(r=>`<div class="nx-omr"><div class="row between" style="flex-wrap:nowrap;gap:10px;align-items:flex-start"><div style="min-width:0"><b>${esc(r.n)}</b>
+        <div class="muted">${r.q} pcs${Object.keys(r.sz).length?' ('+Object.entries(r.sz).map(([z,q])=>esc(z)+' '+q).join(' · ')+')':''} · ${r.orders.size} pesanan${mode!=='item'&&r.loy?' · ±'+ntFmt(Math.round(r.loy*100)/100)+' loyang':''}</div></div>
+        <div style="text-align:right;flex-shrink:0"><b>${rp(r.om)}</b><div class="muted">${lineSum?Math.round(r.om/lineSum*100):0}%</div></div></div>
+        <div class="nx-bar sm"><i style="width:${Math.round(r.om/mx*100)}%"></i></div></div>`).join('')}</div>`:'<div class="muted" style="padding:10px 0">Belum ada pesanan.</div>'}
+    ${lineSum&&Math.abs(lineSum-tot)>=1000?`<div class="nx-note">ℹ️ Jumlah per item ${rp(lineSum)} beda ${rp(Math.abs(lineSum-tot))} dari total tersimpan ${rp(tot)}. Biasanya karena pesanan lama tersimpan sebelum harga diubah: buka ✏️ Edit → Simpan di pesanan itu supaya sama.</div>`:''}
+  </div>`;}
 function oNtRekap(){const days=ntDates();
   if(!S.owner.ntDay||days.indexOf(S.owner.ntDay)<0)S.owner.ntDay=days.find(x=>x>=(DB.today||'')&&ntOrdersOn(x).length)||days.find(x=>ntOrdersOn(x).length)||days[0];
   const d=S.owner.ntDay,P=ntDayPlan(d),bake=ntAdd(d,-1),cap=ntCap(d),done=lsGet('gy_nt_done');
-  let h=`<div class="card"><div class="row between"><h2 style="font-size:20px">📋 Rekap per tanggal</h2><span class="muted">${(DB.natalOrders||[]).length} pesanan</span></div>
+  let h=ntOmzetCard()+`<div class="card"><div class="row between"><h2 style="font-size:20px">📋 Rekap per tanggal</h2><span class="muted">${(DB.natalOrders||[]).length} pesanan</span></div>
     ${ntMonths((x,num)=>{if(!ntDay(x))return `<div class="nx-od out"><div class="n">${num}</div></div>`;const n=ntOrdersOn(x).length,u=n?ntDayPlan(x).tot:0;
       return `<div class="nx-od ${x===d?'sel':''} ${n?'':'empty'} ${ntDay(x).off?'off':''}" onclick="S.owner.ntDay='${x}';render()"><div class="n">${num}</div><div class="f">${n?n+' order':'–'}</div>${n?`<div class="nx-u">🔥${u}</div>`:''}</div>`;})}</div>
   <div class="card"><div class="row between" style="align-items:flex-start;flex-wrap:nowrap"><div><h3 style="font-size:18px">🔥 Panggang ${ntFdl(bake)}</h3><div class="muted">untuk diambil <b style="color:var(--ink)">${ntFdl(d)}</b> · ${P.os.length} pesanan</div></div>
