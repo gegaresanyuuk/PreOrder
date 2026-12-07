@@ -303,6 +303,7 @@ a.btn{text-decoration:none}
 @media(max-width:480px){.nx-om3{grid-template-columns:1fr 1fr}.nx-om3>div:first-child{grid-column:1/-1}}
 .nx-tg{margin-top:12px;display:flex;flex-direction:column;gap:6px}.nx-bar{height:10px;border-radius:6px;background:var(--line,#E6D8C6);overflow:hidden}.nx-bar i{display:block;height:100%;background:var(--brand);border-radius:6px}.nx-bar.sm{height:6px;margin-top:6px}
 .nx-omt{margin-top:6px}.nx-omr{padding:10px 0;border-bottom:1px dashed var(--line,#E6D8C6)}.nx-omr:last-child{border-bottom:0}
+.nx-srch{display:flex;gap:6px;margin-top:10px;align-items:center}.nx-srch input{flex:1;min-width:0}
 .nx-dh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin:18px 2px 0;padding-bottom:6px;border-bottom:2px solid var(--line)}.nx-dh b{font-size:15.5px}
 .nx-save{position:fixed;left:0;right:0;bottom:0;z-index:25;background:#2f4630;color:#fff;padding:10px 0;box-shadow:0 -4px 16px rgba(0,0,0,.15)}
 .nx-save .wrap{padding-bottom:0;display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -2144,13 +2145,23 @@ function ntLocDel(i){const D=ntDraft(),l=D.loc[i],used=(DB.natalOrders||[]).filt
   if(used&&!confirm(used+' pesanan memakai lokasi ini. Tetap hapus? (pesanannya jadi "lokasi belum diisi")'))return;if(!used&&!confirm('Hapus lokasi '+(l.n||'ini')+'?'))return;D.loc.splice(i,1);ntTouch();}
 
 /* --- 🧾 pesanan (input manual & daftar) --- */
+// pencarian: nama, kode, WA, isi pesanan, catatan, lokasi, jam, tanggal. Semua kata harus cocok.
+function ntMatch(o,q){if(!q)return true;const l=ntLoc(o.lok);
+  const hay=[o.nama,o.id,o.wa,o.note,o.jam,o.date,o.date?ntFdl(o.date):'',l?l.n:'',o.paid?'lunas':'belum bayar',
+    ...Object.keys(o.items||{}).map(k=>ntV(k).label)].join(' ').toLowerCase(),dig=String(o.wa||'').replace(/\D/g,'');
+  return q.toLowerCase().split(/\s+/).every(w=>hay.includes(w)||(/^\d{3,}$/.test(w)&&(dig.includes(w)||dig.includes(w.replace(/^0/,'62'))||dig.replace(/^62/,'0').includes(w))));}
+let ntQT=null;
+function ntSearch(el){S.owner.ntQ=el.value;clearTimeout(ntQT);ntQT=setTimeout(()=>{const pos=el.selectionStart;render();
+  const i=document.getElementById('ntq');if(i){i.focus();try{i.setSelectionRange(pos,pos);}catch(e){}}},250);}
 function oNtOrd(){const F=S.owner.ntm,os=DB.natalOrders||[],fl=S.owner.ntF||'all';
   const inc=o=>!o.lok||!o.jam||!o.wa;
   const FL={all:()=>true,inc,unpaid:o=>!o.paid,web:o=>o.src==='web'};
-  const list=os.filter(FL[fl]).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9')||(a.jam||'99').localeCompare(b.jam||'99'));
+  const q=(S.owner.ntQ||'').trim(),list=os.filter(FL[fl]).filter(o=>ntMatch(o,q)).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9')||(a.jam||'99').localeCompare(b.jam||'99'));
   let h=F?ntManForm():`<div class="card"><div class="row between"><div><h3 style="font-size:17px">🧾 Input pesanan manual</h3><div class="muted">Pesanan dari WA / teman. Boleh bayar nanti.</div></div><button class="btn sm" onclick="ntManOpen()">＋ Input</button></div></div>`;
   h+=`<div class="card"><div class="row between"><h3 style="font-size:17px">Daftar pesanan</h3><span class="muted">${os.length} pesanan · ${rp(os.reduce((t,o)=>t+(+o.total||0),0))}</span></div>
     <div class="chips sub" style="margin-top:8px">${[['all','Semua'],['inc','❓ Belum lengkap'],['unpaid','💸 Belum bayar'],['web','🌐 Dari web']].map(([k,l])=>`<button class="${fl===k?'on':''}" onclick="S.owner.ntF='${k}';render()">${l} (${os.filter(FL[k]).length})</button>`).join('')}</div>
+    <div class="nx-srch"><input id="ntq" type="search" value="${esc(q)}" placeholder="🔍 Cari nama, kode, no. WA, rasa, lokasi…" oninput="ntSearch(this)" autocomplete="off">${q?`<button class="btn sm ghost" onclick="S.owner.ntQ='';render()" aria-label="Hapus pencarian">✕</button>`:''}</div>
+    ${q?`<div class="muted" style="margin-top:6px">${list.length?'Ketemu <b style="color:var(--ink)">'+list.length+' pesanan</b> · '+rp(list.reduce((t,o)=>t+(+o.total||0),0)):'Tidak ada pesanan yang cocok dengan “'+esc(q)+'”.'}</div>`:''}
     ${list.length?list.map((o,i)=>{const l=ntLoc(o.lok),dk=o.date||'';let hd='';
       if(i===0||(list[i-1].date||'')!==dk){const g=list.filter(x=>(x.date||'')===dk);
         hd=`<div class="nx-dh"><b>${dk?'📅 '+ntFdl(dk):'❓ Tanggal belum diisi'}</b><span class="muted">${g.length} pesanan · ${rp(g.reduce((t,x)=>t+(+x.total||0),0))}</span></div>`;}
