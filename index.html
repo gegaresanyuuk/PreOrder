@@ -304,7 +304,7 @@ a.btn{text-decoration:none}
 .nx-tg{margin-top:12px;display:flex;flex-direction:column;gap:6px}.nx-bar{height:10px;border-radius:6px;background:var(--line,#E6D8C6);overflow:hidden}.nx-bar i{display:block;height:100%;background:var(--brand);border-radius:6px}.nx-bar.sm{height:6px;margin-top:6px}
 .nx-omt{margin-top:6px}.nx-omr{padding:10px 0;border-bottom:1px dashed var(--line,#E6D8C6)}.nx-omr:last-child{border-bottom:0}
 .nx-srch{display:flex;gap:6px;margin-top:10px;align-items:center}.nx-srch input{flex:1;min-width:0}
-.nx-ord.done{opacity:.72}.nx-dh.warn b{color:var(--red)}
+.nx-ord.done{background:#F3F7F1;border-color:#C5D6BF}.pill.nx-ok{background:#2F4630;color:#fff}.nx-tk{font-size:12.5px;margin-top:6px;color:var(--muted)}.nx-tk.w{color:var(--red)}.nx-dh.warn b{color:var(--red)}
 .nx-dh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin:18px 2px 0;padding-bottom:6px;border-bottom:2px solid var(--line)}.nx-dh b{font-size:15.5px}
 .nx-save{position:fixed;left:0;right:0;bottom:0;z-index:25;background:#2f4630;color:#fff;padding:10px 0;box-shadow:0 -4px 16px rgba(0,0,0,.15)}
 .nx-save .wrap{padding-bottom:0;display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -2151,8 +2151,13 @@ function ntLocDel(i){const D=ntDraft(),l=D.loc[i],used=(DB.natalOrders||[]).filt
 const ntTaken=o=>!!o.diambilAt||!!(o.date&&DB.today&&o.date<DB.today);
 const ntSelesai=o=>ntTaken(o)&&!!o.paid;
 const ntOverdue=o=>ntTaken(o)&&!o.paid;
-function ntTake(id,on){const o=(DB.natalOrders||[]).find(x=>x.id===id);if(!o)return;
-  if(!on&&!confirm('Batalkan tanda "sudah diambil" untuk '+o.nama+'?'))return;ownerCall('ownerNatalSetTaken',id,on);}
+// label status untuk kartu pesanan
+function ntStat(o){const t=o.diambilAt?'📦 Diambil '+ntFds(String(o.diambilAt).slice(0,10))+(String(o.diambilAt).length>11?' '+String(o.diambilAt).slice(11,16):''):(ntTaken(o)?'📦 Lewat tanggal ambil':'');
+  return ntSelesai(o)?`<span class="pill nx-ok">✅ Selesai</span>`:'';}
+function ntTakeTxt(o){return o.diambilAt?'📦 Diambil '+ntFds(String(o.diambilAt).slice(0,10))+(String(o.diambilAt).length>11?' '+String(o.diambilAt).slice(11,16):''):(ntTaken(o)?'📦 Tanggal ambil sudah lewat':'');}
+async function ntTake(id,on){const o=(DB.natalOrders||[]).find(x=>x.id===id);if(!o)return;
+  if(!on&&!confirm('Batalkan tanda "sudah diambil" untuk '+o.nama+'?'))return;
+  if(await ownerCall('ownerNatalSetTaken',id,on))toast(!on?'↩️ '+o.nama+' batal diambil':o.paid?'✅ '+o.nama+' selesai, pindah ke filter Selesai':'📦 '+o.nama+' diambil, tapi BELUM LUNAS. Ada di bagian ⚠️ paling atas');}
 // pencarian: nama, kode, WA, isi pesanan, catatan, lokasi, jam, tanggal. Semua kata harus cocok.
 function ntMatch(o,q){if(!q)return true;const l=ntLoc(o.lok);
   const hay=[o.nama,o.id,o.wa,o.note,o.jam,o.date,o.date?ntFdl(o.date):'',l?l.n:'',o.paid?'lunas':'belum bayar',
@@ -2178,7 +2183,8 @@ function oNtOrd(){const F=S.owner.ntm,os=DB.natalOrders||[],fl=S.owner.ntF||'all
         hd=`<div class="nx-dh ${dk==='!'?'warn':''}"><b>${dk==='!'?'⚠️ Sudah diambil / lewat, belum lunas':dk!=='9'?'📅 '+ntFdl(dk):'❓ Tanggal belum diisi'}</b><span class="muted">${g.length} pesanan · ${rp(g.reduce((t,x)=>t+(+x.total||0),0))}</span></div>`;}
       return hd+`<div class="nx-ord ${dn?'done':''}"><div class="row between" style="align-items:flex-start;flex-wrap:nowrap"><div><b>${esc(o.nama)}</b> <span class="ocode">${esc(o.id)}</span>
         <div class="muted">📅 ${ntFds(o.date)} · ${o.jam?'⏰ '+esc(o.jam):'<b style="color:var(--warn)">⏰ jam?</b>'} · ${l?esc(l.ic+' '+l.n):'<b style="color:var(--warn)">📍 lokasi?</b>'}${o.wa?'':' · <b style="color:var(--warn)">WA?</b>'}</div></div>
-        <div style="text-align:right;flex-shrink:0"><b>${rp(o.total)}</b><div><span class="pill ${o.paid?'open':'red'}">${o.paid?'Lunas':'Belum bayar'}</span></div>${tk?`<div style="margin-top:4px"><span class="pill lt">📦 ${o.diambilAt?'Diambil':'Lewat tanggal'}</span></div>`:''}</div></div>
+        <div style="text-align:right;flex-shrink:0"><b>${rp(o.total)}</b><div>${dn?ntStat(o):`<span class="pill ${o.paid?'open':'red'}">${o.paid?'Lunas':'Belum bayar'}</span>`}</div></div></div>
+      ${tk?`<div class="nx-tk ${dn?'':'w'}">${ntTakeTxt(o)}${dn?' · lunas':' · <b>belum lunas</b>'}</div>`:''}
       <div style="font-size:13.5px;margin-top:6px">${Object.entries(o.items||{}).map(([k,q])=>esc(ntV(k).label)+' ×'+q).join('<br>')}</div>
       ${o.note?`<div class="note">📝 ${esc(o.note)}</div>`:''}
       <div class="a"><span class="pill ${o.src==='web'?'qr':'lt'}">${o.src==='web'?'🌐 web':'✍️ manual'}</span>
@@ -2232,7 +2238,8 @@ async function ntManSave(){const F=S.owner.ntm,d=F.date;
   const ok=await ownerCall('ownerNatalSaveOrder',{id:F.id,date:d,nama:F.nama,wa:F.wa,items,lok:F.lok,jam:F.jam,paid:F.paid,bayar:F.bayar,note:F.note});
   if(ok){S.owner.ntm=null;ntGoBack();render();toast('✅ Pesanan tersimpan');}}
 function ntPaid(id,on){const o=(DB.natalOrders||[]).find(x=>x.id===id);if(!o)return;
-  if(on&&!confirm('Tandai '+o.nama+' ('+rp(o.total)+') LUNAS?'))return;ownerCall('ownerNatalSetPaid',id,on);}
+  if(on&&!confirm('Tandai '+o.nama+' ('+rp(o.total)+') LUNAS?'))return;
+  ownerCall('ownerNatalSetPaid',id,on).then(ok=>{if(ok&&on&&ntTaken(o))toast('✅ '+o.nama+' lunas & sudah diambil, pindah ke filter Selesai');});}
 function ntDel(id){const o=(DB.natalOrders||[]).find(x=>x.id===id);if(!o)return;
   if(confirm('Hapus pesanan '+o.nama+' ('+ntFds(o.date)+')?\nSlotnya terbuka lagi untuk customer.'))ownerCall('ownerNatalDeleteOrder',id);}
 function ntRemind(id){const o=(DB.natalOrders||[]).find(x=>x.id===id);if(!o)return;
@@ -2294,7 +2301,7 @@ function oNtRekap(){const days=ntDates();
     h+=`<div class="card"><h3 style="font-size:18px">📦 Packing & ambil · ${ntFds(d)}</h3><div class="muted">Per lokasi, urut jam · 📨 = kirim pengingat via WA</div>
       ${Object.keys(by).sort((a,b)=>(a?0:1)-(b?0:1)||(by[a].map(o=>o.jam||'99').sort()[0]).localeCompare(by[b].map(o=>o.jam||'99').sort()[0])).map(id=>{const l=ntLoc(id);
         return `<div class="nx-lh"><b>${l?esc(l.ic+' '+l.n):'❓ Lokasi belum diisi'}</b><span class="muted">${by[id].length} pesanan</span></div>`+by[id].sort((a,b)=>(a.jam||'99').localeCompare(b.jam||'99')).map(o=>`<div class="nx-po"><span class="t">${esc(o.jam||'—')}</span><div class="w"><b>${esc(o.nama)}</b>
-          <span class="pill ${o.paid?'open':'red'}" style="font-size:10.5px">${o.paid?'Lunas':'Belum bayar'}</span> ${o.src==='manual'?'<span class="pill lt" style="font-size:10.5px">manual</span>':''}
+          ${ntSelesai(o)?'<span class="pill nx-ok" style="font-size:10.5px">✅ Selesai</span>':`<span class="pill ${o.paid?'open':'red'}" style="font-size:10.5px">${o.paid?'Lunas':'Belum bayar'}</span>`}${o.diambilAt&&!o.paid?' <span class="pill lt" style="font-size:10.5px">📦 Diambil</span>':''} ${o.src==='manual'?'<span class="pill lt" style="font-size:10.5px">manual</span>':''}
           <div class="muted">${Object.entries(o.items||{}).map(([k,q])=>esc(ntV(k).label)+' ×'+q).join(', ')}</div>${o.note?`<div class="muted">📝 ${esc(o.note)}</div>`:''}
           ${o.wa?'':'<div class="muted" style="color:var(--warn)"><b>WA belum diisi</b></div>'}
           <div class="nx-pa"><button class="btn sm ghost" onclick="ntManOpen(${ntJs(o.id)},'rekap')">✏️ Edit</button>
